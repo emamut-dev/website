@@ -1,13 +1,34 @@
 import { GraphQLClient } from "graphql-request";
 
 const endpoint = "https://graphql.datocms.com/";
-const token = import.meta.env.DATOCMS_TOKEN;
+const rawToken =
+  import.meta.env.DATOCMS_TOKEN ??
+  globalThis.process?.env?.DATOCMS_TOKEN ??
+  "";
+const token = String(rawToken).trim();
 
-const client = new GraphQLClient(endpoint, {
-  headers: {
-    authorization: `Bearer ${token}`,
-  },
-});
+const client = token
+  ? new GraphQLClient(endpoint, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    })
+  : null;
+
+let hasWarnedMissingToken = false;
+
+async function requestOrFallback(query, fallback) {
+  if (!client) {
+    if (!hasWarnedMissingToken) {
+      hasWarnedMissingToken = true;
+      console.warn(
+        "[DatoCMS] DATOCMS_TOKEN is not configured. Copy .env.example to .env and set your DatoCMS Read-only API token to fetch content."
+      );
+    }
+    return fallback;
+  }
+  return client.request(query);
+}
 
 export async function getFeatures() {
   const query = `
@@ -19,7 +40,7 @@ export async function getFeatures() {
       }
     }
   `;
-  const data = await client.request(query);
+  const data = await requestOrFallback(query, { allFeatures: [] });
   return data;
 }
 
@@ -38,7 +59,7 @@ export async function getPortfolio() {
       }
     }
   `;
-  const data = await client.request(query);
+  const data = await requestOrFallback(query, { allPortfolios: [] });
   return data;
 }
 
@@ -55,7 +76,10 @@ export async function getSocialNetworks() {
       }
     }
   `;
-  const data = await client.request(query);
+  const data = await requestOrFallback(query, {
+    allSocialNetworks: [],
+    _allSocialNetworksMeta: { count: 0 },
+  });
   return data;
 }
 
@@ -85,7 +109,10 @@ export async function getHomePosts() {
       }
     }
   `;
-  const data = await client.request(query);
+  const data = await requestOrFallback(query, {
+    allBlogs: [],
+    _allBlogsMeta: { count: 0 },
+  });
   return data;
 }
 
@@ -115,7 +142,10 @@ export async function getArchivePosts() {
       }
     }
   `;
-  const data = await client.request(query);
+  const data = await requestOrFallback(query, {
+    allBlogs: [],
+    _allBlogsMeta: { count: 0 },
+  });
   return data;
 }
 
@@ -145,6 +175,9 @@ export async function getPosts() {
       }
     }
   `;
-  const data = await client.request(query);
+  const data = await requestOrFallback(query, {
+    allBlogs: [],
+    _allBlogsMeta: { count: 0 },
+  });
   return data;
 }
