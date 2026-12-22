@@ -5,12 +5,18 @@ import { getPosts } from "../../lib/datocms.js";
 import { Icon } from "astro-icon/components";
 
 export async function getStaticPaths() {
-  const { allBlogs } = await getPosts();
+  try {
+    const res = await getPosts();
+    const allBlogs = res?.allBlogs || [];
 
-  return allBlogs.map((post) => ({
-    params: { slug: post.slug },
-    props: { post },
-  }));
+    return allBlogs.map((post) => ({
+      params: { slug: post.slug },
+      props: { post },
+    }));
+  } catch (error) {
+    console.warn("Could not fetch posts from DatoCMS:", error);
+    return [];
+  }
 }
 
 interface Post {
